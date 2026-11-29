@@ -31,6 +31,9 @@ export function useThreadNotePreview(threadKey: string) {
   return threadNotePreview(useAtomValue(threadOrganizationNote(threadKey)));
 }
 
+// Rendered height of a two-line preview, margins included, for the row's content-visibility hint.
+export const THREAD_NOTE_PREVIEW_HEIGHT_HINT = 56;
+
 export function ThreadNotePreview({ preview }: { preview: string | null }) {
   if (preview === null) return null;
   return (
