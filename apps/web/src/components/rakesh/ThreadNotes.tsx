@@ -31,6 +31,9 @@ export function useThreadNotePreview(threadKey: string) {
   return threadNotePreview(useAtomValue(threadOrganizationNote(threadKey)));
 }
 
+// The callout's two-line height (margins, padding, two text-xs lines), for row size hints.
+export const THREAD_NOTE_PREVIEW_HEIGHT = 56;
+
 export function ThreadNotePreview({ preview }: { preview: string | null }) {
   if (preview === null) return null;
   return (
