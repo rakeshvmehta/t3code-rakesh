@@ -1144,6 +1144,7 @@ const make = Effect.gen(function* () {
           git
             .createPullRequest({
               cwd,
+              headBranch: input.head,
               projectId: project.id,
               title: input.title,
               body: input.body,
@@ -1229,6 +1230,7 @@ const make = Effect.gen(function* () {
         yield* linkToThread(thread, target);
         return {
           ...identityOf(target),
+          headBranch: created.headBranch,
           created: created.status === "created",
           ...(hooksSkipped ? { note: PUSH_HOOKS_SKIPPED } : {}),
           ...(thread.lineage.relationshipToParent === "subagent"
