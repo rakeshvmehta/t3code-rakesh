@@ -263,6 +263,12 @@ export class PullRequestService extends Context.Service<
     readonly addressedProject: (
       projectId: ProjectId,
     ) => Effect.Effect<AddressedProject | undefined, PullRequestError>;
+    /** Choose a checked-out repository explicitly before creating a PR from a multi-repo project. */
+    readonly creationCheckout: (input: {
+      readonly projectId: ProjectId;
+      readonly repository: string;
+      readonly host?: string | undefined;
+    }) => Effect.Effect<string, PullRequestError>;
     readonly threadComments: (
       input: PullRequestThreadCommentsInput,
     ) => Effect.Effect<PullRequestThreadCommentsResult, PullRequestError>;
@@ -945,9 +951,10 @@ export const make = Effect.gen(function* () {
       );
     });
 
-  const readWorkspaceProjects = (
-    filter: Pick<PullRequestListInput, "projectId" | "projectIds" | "host">,
-  ): Effect.Effect<WorkspaceProjects, PullRequestError> =>
+  const readWorkspaceCheckouts = (
+    filter: Pick<PullRequestListInput, "projectId" | "projectIds">,
+    options?: { readonly refresh?: boolean },
+  ): Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, PullRequestError> =>
     (filter.projectId === undefined
       ? projects.listShells(
           filter.projectIds === undefined ? undefined : { projectIds: filter.projectIds },
@@ -966,10 +973,10 @@ export const make = Effect.gen(function* () {
         Effect.forEach(
           projects,
           (project) =>
-            project.repositoryIdentity != null
+            project.repositoryIdentity != null && !options?.refresh
               ? Effect.succeed(project)
               : repositoryIdentities
-                  .resolve(project.workspaceRoot)
+                  .resolve(project.workspaceRoot, options)
                   .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity }))),
           { concurrency: REPOSITORY_CONCURRENCY },
         ),
@@ -984,7 +991,7 @@ export const make = Effect.gen(function* () {
               project.trackedFolders ?? [],
               (folder) =>
                 repositoryIdentities
-                  .resolve(folder.path)
+                  .resolve(folder.path, options)
                   .pipe(
                     Effect.map((repositoryIdentity) =>
                       repositoryIdentity === null
@@ -997,6 +1004,44 @@ export const make = Effect.gen(function* () {
           { concurrency: REPOSITORY_CONCURRENCY },
         ).pipe(Effect.map((expanded) => expanded.flat())),
       ),
+    );
+
+  const creationCheckout: PullRequestService["Service"]["creationCheckout"] = Effect.fn(
+    "PullRequestService.creationCheckout",
+  )(function* ({ projectId, repository, host }) {
+    const checkouts = yield* readWorkspaceCheckouts({ projectId }, { refresh: true });
+    const repositoryKey = repository.toLowerCase();
+    const hostKey = host?.toLowerCase();
+    const matches = new Set(
+      checkouts
+        .filter(
+          ({ repositoryIdentity: identity }) =>
+            identity != null &&
+            sourceControlDefinitions.repositorySelector(identity)?.toLowerCase() ===
+              repositoryKey &&
+            (hostKey === undefined ||
+              sourceControlDefinitions.changeRequestHost(
+                identity,
+                identity.provider ?? "unknown",
+              ) === hostKey),
+        )
+        .map(({ workspaceRoot }) => workspaceRoot),
+    );
+    const [checkout] = matches;
+    if (matches.size === 1 && checkout !== undefined) return checkout;
+    return yield* new PullRequestOperationError({
+      operation: "createPullRequest",
+      detail:
+        checkout === undefined
+          ? `No checkout of ${repository} matches this project's repositories.`
+          : `More than one checkout matches ${repository}. Specify its host, or open the PR from the intended repository's thread.`,
+    });
+  });
+
+  const readWorkspaceProjects = (
+    filter: Pick<PullRequestListInput, "projectId" | "projectIds" | "host">,
+  ): Effect.Effect<WorkspaceProjects, PullRequestError> =>
+    readWorkspaceCheckouts(filter).pipe(
       Effect.flatMap((projects) =>
         resolveRemoteHosts(projects, filter).pipe(
           Effect.map((remoteHosts) => ({ remoteHosts, projects })),
@@ -4322,6 +4367,7 @@ export const make = Effect.gen(function* () {
     changes,
     servesProject,
     addressedProject,
+    creationCheckout,
     preview: credentialCached(preview),
     threadComments,
     diff: credentialCached(diff),

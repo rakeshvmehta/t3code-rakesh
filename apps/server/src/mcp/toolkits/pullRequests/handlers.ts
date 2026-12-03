@@ -1135,7 +1135,22 @@ const make = Effect.gen(function* () {
         if (project === undefined) {
           return yield* new PullRequestProjectNotFoundError({ repository: "" });
         }
-        const cwd = thread.worktreePath ?? project.workspaceRoot;
+        if (input.repository !== undefined && input.head === undefined) {
+          return yield* new PullRequestForgeError({ detail: "Pass head with repository." });
+        }
+        if (input.host !== undefined && input.repository === undefined) {
+          return yield* new PullRequestForgeError({ detail: "Pass repository with host." });
+        }
+        const cwd =
+          input.repository === undefined
+            ? (thread.worktreePath ?? project.workspaceRoot)
+            : yield* pullRequests
+                .creationCheckout({
+                  projectId: project.id,
+                  repository: input.repository,
+                  host: input.host,
+                })
+                .pipe(Effect.mapError(forgeFailure));
         const create = (
           pushHooks?: Parameters<
             GitManager.GitManager["Service"]["createPullRequest"]
