@@ -455,6 +455,14 @@ it.effect(
       );
       yield* service.detail({ projectId: "p1" as ProjectId, repository: "acme/api", number: 2 });
       assert.deepStrictEqual(detailCwds, ["/ws/api"]);
+      assert.strictEqual(
+        yield* service.creationCheckout({ projectId: "p1" as ProjectId, repository: "Acme/API" }),
+        "/ws/api",
+      );
+      const untracked = yield* service
+        .creationCheckout({ projectId: "p1" as ProjectId, repository: "acme/untracked" })
+        .pipe(Effect.flip);
+      assert.include(untracked.message, "No checkout");
       // A pull request named by number alone has no one repository to default to.
       assert.notExists((yield* service.addressedProject("p1" as ProjectId))?.repositoryIdentity);
       // A pull request named by one of the tracked repositories finds its host.
@@ -467,6 +475,39 @@ it.effect(
         "https://github.com/acme/api/pull/2",
       );
     }),
+);
+
+it.effect("rechecks Git remotes when choosing a checkout for PR creation", () =>
+  Effect.gen(function* () {
+    const current = project({
+      id: "p1",
+      title: "Current",
+      workspaceRoot: "/work",
+      repository: "acme/old-root",
+    });
+    const service = yield* makeService({
+      providers: [],
+      projects: [{ ...current, trackedFolders: [{ name: "other", path: "/work/other" }] }],
+      resolveRepositoryIdentity: (cwd, options) => {
+        const folder = cwd === "/work" ? "root" : "other";
+        const repo = `acme/${options?.refresh ? "current" : "old"}-${folder}`;
+        return Effect.succeed(
+          project({ id: "p1", title: "Repo", workspaceRoot: cwd, repository: repo })
+            .repositoryIdentity ?? null,
+        );
+      },
+    });
+    for (const repository of ["acme/old-root", "acme/old-other"]) {
+      const stale = yield* service
+        .creationCheckout({ projectId: current.id, repository })
+        .pipe(Effect.flip);
+      assert.include(stale.message, "No checkout");
+    }
+    assert.strictEqual(
+      yield* service.creationCheckout({ projectId: current.id, repository: "acme/current-other" }),
+      "/work/other",
+    );
+  }),
 );
 
 it.effect("keeps a repository's line counts apart from its mirror on another host", () =>
@@ -513,6 +554,13 @@ it.effect("keeps a repository's line counts apart from its mirror on another hos
       ],
       resolveRepositoryIdentity: (cwd) => Effect.succeed(identities[cwd] ?? null),
     });
+    const target = { projectId: "p1" as ProjectId, repository: "acme/api" };
+    const ambiguous = yield* service.creationCheckout(target).pipe(Effect.flip);
+    assert.include(ambiguous.message, "More than one checkout");
+    assert.strictEqual(
+      yield* service.creationCheckout({ ...target, host: "gitlab.com" }),
+      "/m/gitlab",
+    );
     const ref = { projectId: "p1" as ProjectId, repository: "acme/api", number: 7 };
     const { stats } = yield* service.listStats({
       refs: [

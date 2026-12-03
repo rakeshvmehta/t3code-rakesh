@@ -1396,6 +1396,51 @@ describe("source control tools", () => {
     }),
   );
 
+  it.effect("creates a PR in the named repository of a multi-repository project", () =>
+    Effect.gen(function* () {
+      const opened: Array<{ readonly cwd: string; readonly headBranch?: string }> = [];
+      const harness = yield* makeHarness({
+        project: { ...makeProject(), repositoryIdentity: null },
+        pullRequests: {
+          creationCheckout: (target) => {
+            expect(target).toEqual({
+              projectId: PROJECT_ID,
+              repository: "acme/api",
+              host: "github.com",
+            });
+            return Effect.succeed("/workspace/project/api");
+          },
+        },
+        git: {
+          createPullRequest: ({ cwd, headBranch, title }) =>
+            Effect.sync(() => {
+              opened.push({ cwd, ...(headBranch === undefined ? {} : { headBranch }) });
+              return {
+                status: "created" as const,
+                url: "https://github.com/acme/api/pull/52",
+                number: 52,
+                baseBranch: "main",
+                headBranch: "feature/api",
+                title,
+              };
+            }),
+        },
+      });
+      const input = {
+        title: "Change API",
+        body: "Body",
+        repository: "acme/api",
+        host: "github.com",
+      };
+      const missingHead = yield* harness.call("pull_request_create", input).pipe(Effect.flip);
+      expect(missingHead.message).toContain("Pass head");
+      expect(opened).toEqual([]);
+      const result = yield* harness.call("pull_request_create", { ...input, head: "feature/api" });
+      expect(opened).toEqual([{ cwd: "/workspace/project/api", headBranch: "feature/api" }]);
+      expect(result).toMatchObject({ repository: "acme/api", number: 52, created: true });
+    }),
+  );
+
   describe("pull_request_create and the repository's push hooks", () => {
     const opened = (title: string) => ({
       status: "created" as const,

@@ -686,10 +686,17 @@ const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
 
 const CreatePullRequestTool = Tool.make("pull_request_create", {
   description:
-    "Push this thread's branch, or `head` when you work in another worktree, then open its PR and link it, or return its open PR.",
+    "Push, open and link a PR for this thread's branch, or return its open PR. Use `head` for a branch in another worktree. In a multi-repo project, pass `repository` and `head` to choose the checkout.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     head: Schema.optional(TrimmedNonEmptyString),
+    repository: Schema.optional(TrimmedNonEmptyString).annotate({
+      description:
+        "Select a local checkout by its repository, such as owner/repo. Requires head. Its configured Git remotes are used.",
+    }),
+    host: Schema.optional(TrimmedNonEmptyString).annotate({
+      description: "Forge host, such as github.com, when repositories share the same name.",
+    }),
     title: TrimmedNonEmptyString,
     body: Schema.String,
     base: Schema.optional(TrimmedNonEmptyString),
