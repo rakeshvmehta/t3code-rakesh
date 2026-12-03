@@ -1,6 +1,6 @@
 {
   "channel": "stable",
-  "version": "0.1.25",
-  "source_sha": "7fa0432bc916826cb1206503b199f4339cd054d1",
-  "validation_base_sha": "a33edfbd38e9ffee917b53e280d39f3bbe889bcf"
+  "version": "0.1.26",
+  "source_sha": "c6a5643123675b1a943c5a74c235164bd8a23dbe",
+  "validation_base_sha": "6e3ae5e4228dfcc17fd46dbdd492276408bb3c8e"
 }
