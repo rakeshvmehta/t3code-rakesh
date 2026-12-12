@@ -23,7 +23,7 @@ export class PullRequestUrlInvalidError extends Schema.TaggedError<PullRequestUr
   {},
 ) {
   override get message(): string {
-    return "This is not a recognised pull request URL. Pass repository and number instead.";
+    return "This is not a recognised pull request URL. For other HTTP(S) URLs, also pass repository and number.";
   }
 }
 
@@ -96,6 +96,25 @@ function projectHostAndProvider(project: OrchestrationProjectShell | undefined):
   };
 }
 
+// A known forge's change request URLs all parse, so anything else on its host is not one.
+function hasKnownForge(host: string, project: AddressedProject | undefined): boolean {
+  if (sourceControlDefinitions.recognizeRemote(`https://${host}`)?.kind !== "unknown") return true;
+  // A multi-repository root with no remote of its own runs each tracked repository's forge.
+  const checkouts =
+    project === undefined
+      ? []
+      : project.repositoryIdentity != null
+        ? [project]
+        : (project.trackedRepositories ?? []).map((repositoryIdentity) => ({
+            ...project,
+            repositoryIdentity,
+          }));
+  return checkouts.some((checkout) => {
+    const projectHost = projectHostAndProvider(checkout);
+    return projectHost.kind !== "unknown" && projectHost.host?.toLowerCase() === host;
+  });
+}
+
 export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
   input: PullRequestTarget,
   addressed: AddressedProject | undefined,
@@ -103,7 +122,24 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
   if (input.url !== undefined) {
     const parsed = sourceControlDefinitions.parseChangeRequestUrl(input.url)?.link;
     if (parsed === undefined) {
-      return yield* new PullRequestUrlInvalidError({});
+      const url = URL.parse(input.url);
+      if (
+        url === null ||
+        (url.protocol !== "https:" && url.protocol !== "http:") ||
+        hasKnownForge(url.host.toLowerCase(), addressed) ||
+        input.repository === undefined ||
+        input.number === undefined
+      ) {
+        return yield* new PullRequestUrlInvalidError({});
+      }
+      return {
+        ...normalizeThreadPullRequestKey({
+          host: url.host,
+          repository: input.repository,
+          number: input.number,
+        }),
+        url: input.url,
+      } satisfies ResolvedTarget;
     }
     return {
       ...normalizeThreadPullRequestKey(parsed),
@@ -116,16 +152,27 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
   const named = input.repository.toLowerCase();
   const namedHost = input.host?.toLowerCase();
   // The root's own remote, when it has one, stays the host: a selector carries no host.
-  const tracked =
+  const matches =
     addressed?.repositoryIdentity != null
-      ? undefined
-      : addressed?.trackedRepositories?.find(
+      ? []
+      : (addressed?.trackedRepositories ?? []).filter(
           (identity) =>
             sourceControlDefinitions.repositorySelector(identity)?.toLowerCase() === named &&
             (namedHost === undefined ||
-              sourceControlDefinitions.changeRequestHost(identity, identity.provider) ===
-                namedHost),
+              sourceControlDefinitions
+                .changeRequestHost(identity, identity.provider)
+                ?.toLowerCase() === namedHost),
         );
+  const tracked = matches[0];
+  // Repeated checkouts on one host are fine. Never guess between different hosts.
+  if (tracked !== undefined && namedHost === undefined && matches.length > 1) {
+    const hosts = new Set(
+      matches.map((identity) =>
+        sourceControlDefinitions.changeRequestHost(identity, identity.provider)?.toLowerCase(),
+      ),
+    );
+    if (hosts.size > 1) return yield* new PullRequestHostRequiredError({});
+  }
   const project =
     addressed === undefined || tracked === undefined
       ? addressed

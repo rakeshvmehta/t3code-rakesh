@@ -29,7 +29,7 @@ it.effect.each([false, true])(
           Layer.mergeAll(
             NodeCrypto.layer,
             Layer.mock(PeerLinks.PeerLinks)({
-              enabled: Effect.succeed(true),
+              disabled: undefined,
               get: () => Effect.succeedNone,
             }),
             Layer.mock(ThreadManagement.ThreadManagementService)({}),

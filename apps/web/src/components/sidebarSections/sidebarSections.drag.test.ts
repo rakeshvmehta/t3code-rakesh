@@ -30,11 +30,11 @@ const items: SidebarListItem[] = [
   { kind: "marker", marker: "settled-placeholder" },
 ];
 
-function preview(activeOrder: readonly string[] | undefined, active: string, over: string) {
+function preview(active: string, over: string) {
   let top = 100;
   const rects = items.map((item) => {
     const height =
-      item.kind === "thread"
+      item.kind !== "marker"
         ? 82
         : item.marker === "pinned-header" ||
             item.marker === "pinned-divider" ||
@@ -49,7 +49,6 @@ function preview(activeOrder: readonly string[] | undefined, active: string, ove
     items,
     settledOrder: [],
     settledExpanded: false,
-    ...(activeOrder ? { activeOrder } : {}),
   });
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === active);
   const args = {
@@ -66,7 +65,7 @@ function preview(activeOrder: readonly string[] | undefined, active: string, ove
 
 describe("sidebar drag projection with sections", () => {
   it("keeps section headers visible and opens the slot inside the target section", () => {
-    const transforms = preview(undefined, "t1", B);
+    const transforms = preview("t1", B);
     for (const header of [A, B, CHATS]) expect(transforms.get(header)?.scaleY).toBe(1);
     // Rows shift by one card (82 + 1px gap) relative to the unmoved top header.
     const shift = (id: string) => transforms.get(id)!.y - transforms.get(A)!.y;
@@ -76,10 +75,10 @@ describe("sidebar drag projection with sections", () => {
     expect(shift("t5")).toBe(0);
   });
 
-  it("previews a time-ordered drop at its time slot inside the target section", () => {
-    const transforms = preview(["t2", "t1", "t3", "t5"], "t5", "t2");
+  it("previews a drop above the target chat in native pointer order", () => {
+    const transforms = preview("t5", "t2");
     const shift = (id: string) => transforms.get(id)!.y - transforms.get(A)!.y;
-    expect(shift("t2")).toBe(0);
+    expect(shift("t2")).toBe(83);
     expect(shift(B)).toBe(83);
     expect(shift(CHATS)).toBe(83);
     expect(shift("t1")).toBe(83);
@@ -98,7 +97,7 @@ describe("sidebar collision detection with sections", () => {
     ];
     let top = 100;
     const rects = list.map((item) => {
-      const height = item.kind === "thread" ? 82 : item.marker.startsWith("pinned") ? 0 : 32;
+      const height = item.kind !== "marker" ? 82 : item.marker.startsWith("pinned") ? 0 : 32;
       const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
       top += height + 1;
       return rect;

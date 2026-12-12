@@ -55,6 +55,25 @@ export function buildActiveSectionItems(
   return items;
 }
 
+// Reuse the native outline heading, collapsed rows and group identities.
+// A closed outer section can expose only the current chat.
+export function withNativeRows(
+  items: readonly SidebarListItem[],
+  rows: readonly SidebarListItem[],
+): SidebarListItem[] {
+  const byKey = new Map<string, SidebarListItem[]>();
+  let heading: SidebarListItem | undefined;
+  for (const row of rows) {
+    if (row.kind === "group") heading = row;
+    if (row.kind !== "thread") continue;
+    byKey.set(row.key, heading ? [heading, row] : [row]);
+    heading = undefined;
+  }
+  return items.flatMap((item) =>
+    item.kind === "thread" ? (byKey.get(item.key) ?? [item]) : [item],
+  );
+}
+
 function sectionOwningSlot(items: readonly SidebarListItem[], index: number): string | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const item = items[i]!;
@@ -83,10 +102,7 @@ export function resolveDropSectionId(
   // previous section; a header always means "into this section".
   const overSectionId = headerSectionId(items[overIndex]);
   if (overSectionId !== undefined) return overSectionId;
-  const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
-  const moved = items.filter((_, index) => index !== activeIndex);
-  moved.splice(overIndex, 0, items[activeIndex]!);
-  return sectionOwningSlot(moved, overIndex);
+  return sectionOwningSlot(items, overIndex);
 }
 
 // The active area as it would look after the drop, for the drag preview.
@@ -95,18 +111,49 @@ export function projectSectionedActiveArea(input: {
   readonly items: readonly SidebarListItem[];
   readonly activeKey: string;
   readonly overId: string;
+  readonly projectedRows?: readonly SidebarListItem[];
   readonly targetSection: "pinned" | "active" | "settled";
   readonly order: readonly string[];
 }): SidebarListItem[] | null {
   const { items, activeKey } = input;
   if (!items.some((item) => headerSectionId(item) !== undefined)) return null;
+  if (input.projectedRows && items.some((item) => item.kind === "group")) {
+    const destinations = new Map<string, string | null>();
+    const headers: SidebarListItem[] = [];
+    let current: string | null = null;
+    const source = items.find((item) => sidebarListItemId(item) === activeKey);
+    const destination = resolveDropSectionId(items, activeKey, input.overId);
+    for (const item of items) {
+      const header = headerSectionId(item);
+      if (header !== undefined) {
+        current = header;
+        headers.push(item);
+      }
+      if (item.kind !== "marker") destinations.set(item.key, current);
+    }
+    const buckets = new Map<string | null, SidebarListItem[]>();
+    for (const row of input.projectedRows) {
+      if (row.kind === "marker") continue;
+      const moving =
+        row.key === activeKey || (source?.kind === "group" && row.group === source.group);
+      const id =
+        moving && destination !== undefined ? destination : (destinations.get(row.key) ?? null);
+      const bucket = buckets.get(id) ?? [];
+      bucket.push(row);
+      buckets.set(id, bucket);
+    }
+    return headers.flatMap((header) => [
+      header,
+      ...(buckets.get(headerSectionId(header) ?? null) ?? []),
+    ]);
+  }
   const area: SidebarListItem[] = [];
   const start = items.findIndex(
     (item) => item.kind === "marker" && item.marker === "pinned-divider",
   );
   for (const item of items.slice(start + 1)) {
     if (isShelfHeader(item)) break;
-    if (item.kind === "thread" ? item.key === activeKey : item.marker === "active-placeholder") {
+    if (item.kind === "marker" ? item.marker === "active-placeholder" : item.key === activeKey) {
       continue;
     }
     area.push(item);

@@ -16,6 +16,7 @@ import {
 } from "./sidebarSections.logic.ts";
 import {
   buildActiveSectionItems,
+  withNativeRows,
   customSectionMarker,
   orderSidebarThreadKeys,
   parseCustomSectionMarker,
@@ -272,4 +273,37 @@ describe("orderSidebarThreadKeys", () => {
     const keys = ["p1", "s1"];
     expect(orderSidebarThreadKeys(keys, [], [])).toBe(keys);
   });
+});
+
+it("keeps a collapsed native group intact when its heading moves between Sections", () => {
+  const native: SidebarListItem[] = [
+    {
+      kind: "group",
+      group: "login",
+      key: "group:active:login",
+      section: "active",
+      collapsed: true,
+    },
+    { kind: "thread", group: "login", key: "mac", section: "active", hidden: true },
+    { kind: "thread", group: "login", key: "pc", section: "active", hidden: true },
+    row("loose"),
+  ];
+  const active = withNativeRows(
+    buildActiveSectionItems(
+      [
+        { sectionId: "a", name: "Alpha", threadKeys: ["loose"], collapsed: false },
+        { sectionId: "b", name: "Beta", threadKeys: ["mac", "pc"], collapsed: false },
+      ],
+      null,
+      "visible",
+    ),
+    native,
+  );
+  expect(active.slice(-3)).toEqual(native.slice(0, 3));
+  const full: SidebarListItem[] = [{ kind: "marker", marker: "pinned-divider" }, ...active];
+  const target = resolveSidebarDropTarget(full, "group:active:login", A);
+  expect(target?.activeOrder).toEqual(["mac", "pc", "loose"]);
+  expect(target?.group).toBe("login");
+  expect(resolveDropSectionId(full, "group:active:login", A)).toBe("a");
+  expect(resolveSidebarDropTarget(full, "loose", B)?.activeOrder).toEqual(["mac", "pc", "loose"]);
 });

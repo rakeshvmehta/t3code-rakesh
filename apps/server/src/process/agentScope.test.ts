@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- fake systemd binaries live in a temp dir.
+// oxlint-disable effecttsgo/node-builtin-import -- fake systemd binaries live in a temp dir.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -10,6 +10,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { vi } from "vite-plus/test";
 
@@ -48,8 +49,8 @@ const withFakeSystemd = <A, E>(
     stopFails = false,
     leftovers = false,
     liveOwner = false,
-    environment = {},
     noBinSh = false,
+    vmPolicy,
     noScopes = false,
     relativePath = false,
   }: {
@@ -57,8 +58,8 @@ const withFakeSystemd = <A, E>(
     readonly stopFails?: boolean;
     readonly leftovers?: boolean;
     readonly liveOwner?: boolean;
-    readonly environment?: Readonly<Record<string, string>>;
     readonly noBinSh?: boolean;
+    readonly vmPolicy?: string;
     readonly noScopes?: boolean;
     readonly relativePath?: boolean;
   } = {},
@@ -119,11 +120,16 @@ const withFakeSystemd = <A, E>(
       Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: liveOwner }),
       Effect.provideService(ProcessRunner.ProcessRunner, runner),
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, {
-        PATH: searchPath,
-        ...(noScopes ? {} : { XDG_RUNTIME_DIR: "/run/user/1" }),
-        ...environment,
-      }),
+      Effect.provideService(
+        HostProcess.Environment,
+        noScopes
+          ? { PATH: searchPath }
+          : {
+              PATH: searchPath,
+              XDG_RUNTIME_DIR: "/run/user/1",
+              ...(vmPolicy ? { T3R_VM_AGENT_POLICY: vmPolicy } : {}),
+            },
+      ),
       Effect.provideService(FileSystem.FileSystem, {
         ...fileSystem,
         exists: (path) =>
@@ -290,6 +296,47 @@ describe("AgentScope service", () => {
       ),
   );
 
+  it.effect("uses the managed VM limits from first startup through a resize", () => {
+    memory.total = 8327643136;
+    memory.swapKb = 2 * 1024 ** 2;
+    return withFakeSystemd(
+      ({ scope, calls }) =>
+        Effect.gen(function* () {
+          const limits = () =>
+            calls
+              .filter(
+                ([, verb, , slice]) =>
+                  verb === "set-property" && slice === "app-t3code-agents.slice",
+              )
+              .map((args) => args.slice(4));
+          expect(limits()).toEqual([["MemoryHigh=6245732352", "MemoryMax=7078494208"]]);
+          memory.total = 12540739584;
+          yield* scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
+          expect(limits().at(-1)).toEqual(["MemoryHigh=9405554688", "MemoryMax=10659627008"]);
+        }),
+      { vmPolicy: "75/85" },
+    );
+  });
+
+  it.effect("an unknown VM policy leaves the upstream limits intact", () => {
+    memory.total = 16 * GiB;
+    memory.swapKb = 1024;
+    return withFakeSystemd(
+      ({ calls }) =>
+        Effect.sync(() => {
+          expect(
+            calls
+              .find(
+                ([, verb, , slice]) =>
+                  verb === "set-property" && slice === "app-t3code-agents.slice",
+              )
+              ?.slice(4),
+          ).toEqual([`MemoryHigh=${10 * GiB}`, `MemoryMax=${12 * GiB}`]);
+        }),
+      { vmPolicy: "invalid" },
+    );
+  });
+
   it.effect("follows a live memory or swap change at the next launch", () => {
     memory.total = 16 * GiB;
     memory.swapKb = 2 * 1024 ** 2;
@@ -331,31 +378,18 @@ describe("AgentScope service", () => {
     );
   });
 
-  it.effect("applies an explicit percentage policy and keeps it when RAM changes", () => {
-    memory.total = 4 * GiB;
-    return withFakeSystemd(
-      ({ scope, calls }) =>
-        Effect.gen(function* () {
-          const launch = scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
-          const limits = () =>
-            calls
-              .filter(
-                ([, verb, , slice]) =>
-                  verb === "set-property" && slice === "app-t3code-agents.slice",
-              )
-              .map((args) => args.slice(4));
-          yield* launch;
-          expect(limits().at(-1)).toEqual(["MemoryHigh=infinity", `MemoryMax=${3 * GiB}`]);
-          memory.total = 12 * GiB;
-          yield* launch;
-          expect(limits().at(-1)).toEqual(["MemoryHigh=infinity", "MemoryMax=10952163328"]);
-        }),
-      {
-        environment: {
-          T3CODE_AGENT_MEMORY_MAX_PERCENT: "85",
-          T3CODE_AGENT_MEMORY_MIN_RESERVE_MIB: "1024",
-        },
-      },
+  it.effect("says why agent scopes are off when XDG_RUNTIME_DIR is unset", () => {
+    const messages: string[] = [];
+    const logger = Logger.make(({ message }) => {
+      messages.push(String(message));
+    });
+    return withFakeSystemd(() => Effect.void, { noScopes: true }).pipe(
+      Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+      Effect.map(() =>
+        expect(messages.filter((message) => message.startsWith("Agent scopes are"))).toEqual([
+          "Agent scopes are off: XDG_RUNTIME_DIR is not set",
+        ]),
+      ),
     );
   });
 
@@ -374,6 +408,7 @@ describe("AgentScope service", () => {
             survivesRestart: true,
           });
           expect(sliceOf(terminal)).toBe("app-t3code-agents.slice");
+          expect(terminal.args).toContain("--no-ask-password");
           expect(stopsOf(calls)).toHaveLength(1);
         }),
       { leftovers: true },

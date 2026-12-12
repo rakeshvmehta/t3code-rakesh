@@ -230,16 +230,32 @@ export type ActiveSectionGroup = {
 export function groupActiveThreadKeys(
   state: SidebarSectionsState,
   orderedActiveKeys: readonly string[],
+  groupByThread: ReadonlyMap<string, string> = new Map(),
 ): readonly ActiveSectionGroup[] {
+  // The saved member anchors the entire block, even when it is temporarily
+  // snoozed. Never write the inherited placement back to a fork or a peer.
+  const anchors = new Map<string, string>();
+  for (const key of state.threadOrder ?? Object.keys(state.assignments)) {
+    const group = groupByThread.get(key);
+    if (group && !anchors.has(group) && sectionIdForThread(state, key) !== null)
+      anchors.set(group, key);
+  }
+  const anchor = (key: string) => anchors.get(groupByThread.get(key) ?? "") ?? key;
   const keysBySection = new Map<string | null, string[]>([[null, []]]);
   for (const section of state.sections) keysBySection.set(section.id, []);
   for (const key of orderedActiveKeys) {
-    keysBySection.get(sectionIdForThread(state, key))!.push(key);
+    keysBySection.get(sectionIdForThread(state, anchor(key)))!.push(key);
   }
   const ranks = new Map((state.threadOrder ?? []).map((key, index) => [key, index]));
   for (const [sectionId, keys] of keysBySection) {
     if (sectionId !== null)
-      keys.sort((left, right) => (ranks.get(left) ?? Infinity) - (ranks.get(right) ?? Infinity));
+      keys.sort((left, right) => {
+        // Match the native groups-first layout and preserve native member order.
+        const grouped = Number(groupByThread.has(right)) - Number(groupByThread.has(left));
+        return (
+          grouped || (ranks.get(anchor(left)) ?? Infinity) - (ranks.get(anchor(right)) ?? Infinity)
+        );
+      });
   }
   return [
     ...state.sections.map((section) => ({

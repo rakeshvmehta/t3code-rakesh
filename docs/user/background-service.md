@@ -55,7 +55,7 @@ t3 service protect
 It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `t3 service restart` for OOM-killer protection to take effect, or `t3 service protect --undo` to remove it.
 
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
-list on mobile) says so: **Memory is slowing agents down** (this can happen before
+list on mobile) says so: **Low on memory** (this can happen before
 memory runs out), **Almost out of disk space** (where T3 Code keeps its data and
 worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
 A machine that is merely busy shows nothing. With several machines in trouble,
@@ -101,21 +101,10 @@ t3 doctor --fix    # Non-interactive recommended repairs
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
 - `t3 doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
 
-### Dedicated Linux coding machines
+### Managed Linux agent memory
 
-To give agents a percentage-based hard memory cap without soft reclaim throttling,
-add these settings to `~/.t3/service.env` and restart the service when its tasks are idle:
-
-```sh
-T3CODE_AGENT_MEMORY_MAX_PERCENT=85
-T3CODE_AGENT_MEMORY_MIN_RESERVE_MIB=1024
-```
-
-The cap uses usable system RAM and leaves at least the specified reserve for the
-operating system and T3 server. It is recalculated on the next agent launch after
-RAM changes. These settings apply to all T3 agent scopes in the same user session.
-They do not create a 70% throttle; monitoring warnings are configured separately.
-The percentage must be greater than 0 and less than 100; the reserve must be an
-integer of at least 1024 MiB (default 1024). Invalid settings, or a reserve leaving
-less than 256 MiB for agents, retain the default protective limits and log a warning.
-Removing both settings restores the default policy after a service restart.
+On managed VMs configured with a matching systemd policy, set
+`T3R_VM_AGENT_POLICY=75/85` in the service environment to align the shared
+agent slice with 75% soft and 85% hard RAM limits at startup and after a
+resize. The limits apply to all agents together. Leave the variable unset
+for the normal T3 defaults. Changes take effect on the next service restart.
