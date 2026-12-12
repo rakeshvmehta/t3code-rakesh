@@ -54,6 +54,24 @@ t3 service protect
 
 It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `t3 service restart` for OOM-killer protection to take effect, or `t3 service protect --undo` to remove it.
 
+When the host is in trouble, the sidebar (or a pill at the bottom of the thread
+list on mobile) says so: **Low on memory** (this can happen before
+memory runs out), **Almost out of disk space** (where T3 Code keeps its data and
+worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
+A machine that is merely busy shows nothing. With several machines in trouble,
+one notice covers them all. On Linux the warning names the agents using the most
+memory or CPU, and you can force stop one there to free the machine for the
+rest. Their threads also show a warning icon in the thread list.
+
+You can hide the notice until the problem clears, for an hour, or until tomorrow
+(on mobile, swipe the pill away to hide it until the problem clears). Hiding
+lasts only on that device, and a different problem always shows. A notice hidden
+until the problem clears also shows again if the problem comes back later, or if
+no device was connected to that machine for a while. The thread warning icons
+stay. A machine running an older T3
+Code can't tell when a problem clears, so there only the timed choices are
+offered and a swipe hides the pill for an hour.
+
 ## Troubleshooting
 
 Run `t3 service status` on the host to see the log path and health checks:
@@ -82,3 +100,11 @@ t3 doctor --fix    # Non-interactive recommended repairs
 
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
 - `t3 doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
+
+### Managed Linux agent memory
+
+On managed VMs configured with a matching systemd policy, set
+`T3R_VM_AGENT_POLICY=75/85` in the service environment to align the shared
+agent slice with 75% soft and 85% hard RAM limits at startup and after a
+resize. The limits apply to all agents together. Leave the variable unset
+for the normal T3 defaults. Changes take effect on the next service restart.

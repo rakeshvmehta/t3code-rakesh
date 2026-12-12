@@ -74,12 +74,29 @@ export function useSidebarSections(_activeKeys: readonly string[]) {
       })),
     assign: (threadKey: string, sectionId: string | null, _loadedThreadKeys?: readonly string[]) =>
       assign(threadKey, sectionId),
-    place: (
-      threadKey: string,
+    placeGroup: async (
+      members: readonly string[],
       sectionId: string | null,
-      orderedKeys: readonly string[],
-      _loadedThreadKeys: readonly string[],
+      order: readonly string[],
     ) => {
+      const moving = new Set(members);
+      const siblings = order.filter(
+        (key) => moving.has(key) || state.assignments[key] === sectionId,
+      );
+      const start = siblings.findIndex((key) => moving.has(key));
+      if (start < 0) return;
+      const prior = siblings[start - 1],
+        next = siblings[start + members.length];
+      let lower = prior ? (view.threads[prior]?.placement?.orderKey ?? null) : null;
+      const upper = next ? (view.threads[next]?.placement?.orderKey ?? null) : null;
+      for (const key of members) {
+        const rank: string | null =
+          sectionId === null ? null : uniqueOrderKeyBetween(lower, upper, randomUUID());
+        if (!(await assign(key, sectionId, rank))) return;
+        lower = rank;
+      }
+    },
+    place: (threadKey: string, sectionId: string | null, orderedKeys: readonly string[]) => {
       if (sectionId === null) {
         void assign(threadKey, null);
         return;

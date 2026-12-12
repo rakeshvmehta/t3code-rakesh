@@ -315,3 +315,21 @@ describe("upstreamActiveOrder", () => {
     expect(order.filter((key) => key !== "t5")).toEqual(["t1", "t2", "t3", "t4"]);
   });
 });
+
+it("files an entire native group at its saved member without changing member order or rewriting placements", () => {
+  const filed = assignThread(twoSections(), "mac:original", "b");
+  const groups = new Map([
+    ["pc:fork", "login"],
+    ["mac:original", "login"],
+  ]);
+  const keys = ["pc:fork", "mac:original", "mac:loose"];
+  expect(groupActiveThreadKeys(filed, keys, groups).map((s) => s.threadKeys)).toEqual([
+    [],
+    ["pc:fork", "mac:original"],
+    ["mac:loose"],
+  ]);
+  expect(groupActiveThreadKeys(filed, ["pc:fork"], groups)[1]?.threadKeys).toEqual(["pc:fork"]);
+  expect(groupActiveThreadKeys(filed, [], groups)[1]?.threadKeys).toEqual([]);
+  expect(filed.assignments).toEqual({ "mac:original": "b" });
+  expect(groupActiveThreadKeys(filed, keys)[2]?.threadKeys).toEqual(["pc:fork", "mac:loose"]);
+});

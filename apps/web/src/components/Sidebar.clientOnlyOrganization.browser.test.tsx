@@ -71,7 +71,10 @@ it("shows saved host memberships, imports legacy notes and routes section/placem
   ];
   const savedKey = `${ENVIRONMENT_ID}:${assigned.id}`;
   const otherKey = `${ENVIRONMENT_ID}:${unassigned.id}`;
-  using _environment = installFakeEnvironment([assigned, unassigned], {
+  const group = { id: "login", name: "Fix login" };
+  const fork = { ...threadWithHistory("passkeys", 1), group };
+  using _environment = installFakeEnvironment([{ ...assigned, group }, fork, unassigned], {
+    settings: { threadGroupsEnabled: true },
     sidebarOrganization: {
       ...EMPTY_SIDEBAR_ORGANIZATION,
       sections: [{ id: "priority", name: "Priority" }],
@@ -124,11 +127,20 @@ it("shows saved host memberships, imports legacy notes and routes section/placem
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
   const header = page.getByTestId("sidebar-custom-section-toggle");
-  await expect.element(header).toHaveTextContent("Priority (1)");
+  await expect.element(header).toHaveTextContent("Priority (2)");
   await expect
     .element(page.getByText(assigned.title, { exact: true }).first())
     .not.toBeInTheDocument();
   await header.click();
+  const heading = page.getByRole("button", { name: /Fix login/ }).first();
+  await expect.element(heading).toBeVisible();
+  await expect.element(page.getByText(fork.title, { exact: true }).first()).toBeVisible();
+  await heading.click();
+  await expect.element(page.getByText(fork.title, { exact: true }).first()).not.toBeInTheDocument();
+  await heading.click();
+  expect(
+    sidebarOrganizationSnapshot()?.threads[`${ENVIRONMENT_ID}:${fork.id}`]?.placement,
+  ).toBeUndefined();
   await expect.element(page.getByText(assigned.title, { exact: true }).first()).toBeVisible();
   await expect
     .poll(() => sidebarOrganizationSnapshot()?.threads[otherKey]?.note)
@@ -171,12 +183,12 @@ it("shows saved host memberships, imports legacy notes and routes section/placem
     }),
   );
   await header.first().click();
-  await expect.element(header.first()).toHaveTextContent("Priority (2)");
+  await expect.element(header.first()).toHaveTextContent("Priority (3)");
   expect(
     sidebarOrganizationSnapshot()?.threads[otherKey]?.placements?.[ENVIRONMENT_ID]?.sectionId,
   ).toBe("priority");
   await act(() => assign(otherKey, null));
-  await expect.element(header.first()).toHaveTextContent("Priority (1)");
+  await expect.element(header.first()).toHaveTextContent("Priority (2)");
   expect(sidebarOrganizationSnapshot()?.threads[otherKey]?.placements?.["other-view"]).toBeNull();
   expect(localStorage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY)).toBe(legacy);
 });

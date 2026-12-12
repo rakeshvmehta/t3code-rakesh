@@ -39,20 +39,20 @@ export function SidebarCustomSectionHeader(props: {
     void api.contextMenu
       .show<SectionMenuAction>(
         [
-          { id: "rename", label: gt("Rename", { $context: "rename a sidebar section" }) },
+          { id: "rename", label: gt({ context: "rename a sidebar section" })`Rename` },
           {
             id: "move-up",
-            label: gt("Move up", { $context: "move a sidebar section" }),
+            label: gt({ context: "move a sidebar section" })`Move up`,
             disabled: !menu.canMoveUp,
           },
           {
             id: "move-down",
-            label: gt("Move down", { $context: "move a sidebar section" }),
+            label: gt({ context: "move a sidebar section" })`Move down`,
             disabled: !menu.canMoveDown,
           },
           {
             id: "delete",
-            label: gt("Delete", { $context: "delete a sidebar section" }),
+            label: gt({ context: "delete a sidebar section" })`Delete`,
             destructive: true,
             separatorBefore: true,
           },
@@ -132,7 +132,7 @@ function SectionNameInput(props: {
       <input
         autoFocus
         value={value}
-        aria-label={gt("Section name")}
+        aria-label={gt`Section name`}
         onChange={(event) => setValue(event.target.value)}
         onFocus={(event) => event.currentTarget.select()}
         onKeyDown={handleKeyDown}

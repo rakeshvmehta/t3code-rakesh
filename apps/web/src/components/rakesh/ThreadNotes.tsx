@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { StickyNoteIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -30,6 +30,9 @@ import {
 export function useThreadNotePreview(threadKey: string) {
   return threadNotePreview(useAtomValue(threadOrganizationNote(threadKey)));
 }
+
+// The callout's two-line height (margins, padding, two text-xs lines), for row size hints.
+export const THREAD_NOTE_PREVIEW_HEIGHT = 56;
 
 export function ThreadNotePreview({ preview }: { preview: string | null }) {
   if (preview === null) return null;
@@ -132,15 +135,15 @@ function ThreadNoteDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{initialNote ? gt("Edit note") : gt("Add note")}</DialogTitle>
+            <DialogTitle>{initialNote ? gt`Edit note` : gt`Add note`}</DialogTitle>
             <DialogDescription>{title}</DialogDescription>
           </DialogHeader>
           <DialogPanel>
             <Textarea
               autoFocus
               disabled={saving}
-              aria-label={gt("Note", { $context: "a short note attached to a thread" })}
-              placeholder={gt("e.g. Done, but blocked until staging is back up")}
+              aria-label={gt({ context: "a short note attached to a thread" })`Note`}
+              placeholder={gt`e.g. Done, but blocked until staging is back up`}
               maxLength={THREAD_NOTE_MAX_LENGTH}
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -154,10 +157,13 @@ function ThreadNoteDialog({
             />
             {remaining <= 100 && (
               <p className="mt-1.5 text-right text-xs text-muted-foreground">
-                {gt(
-                  "{remaining, plural, one {{remaining} character left} other {{remaining} characters left}}",
+                {gt`${plural(
                   { remaining },
-                )}
+                  {
+                    one: part`${{ remaining }} character left`,
+                    other: part`${{ remaining }} characters left`,
+                  },
+                )}`}
               </p>
             )}
           </DialogPanel>
@@ -168,10 +174,10 @@ function ThreadNoteDialog({
               disabled={saving}
               onClick={() => void onClose(null)}
             >
-              {gt("Cancel")}
+              {gt`Cancel`}
             </Button>
             <Button type="submit" disabled={saving}>
-              {gt("Save")}
+              {gt`Save`}
             </Button>
           </DialogFooter>
         </form>

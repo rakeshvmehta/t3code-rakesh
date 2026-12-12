@@ -11,16 +11,12 @@ import {
 import { SidebarCustomSectionHeader } from "./SidebarSectionHeader";
 import {
   buildActiveSectionItems,
+  withNativeRows,
   orderSidebarThreadKeys,
   parseCustomSectionMarker,
   resolveDropSectionId,
 } from "./sidebarSections.list";
-import {
-  groupActiveThreadKeys,
-  placeThread,
-  sectionIdForThread,
-  upstreamActiveOrder,
-} from "./sidebarSections.logic";
+import { groupActiveThreadKeys, placeThread, sectionIdForThread } from "./sidebarSections.logic";
 import { useSidebarSections } from "./useSidebarSections";
 
 const NEW_SECTION_NAME = "New section";
@@ -30,6 +26,7 @@ type SidebarDropTarget = NonNullable<ReturnType<typeof resolveSidebarDropTarget>
 // Everything Sidebar.tsx needs for custom sections, so its own edits stay a
 // handful of call sites. With no custom sections every output matches upstream.
 export function useSidebarSectionsController(input: {
+  readonly groupByThread: ReadonlyMap<string, string>;
   readonly activeKeys: readonly string[];
   readonly routeThreadKey: string | null;
 }) {
@@ -45,7 +42,7 @@ export function useSidebarSectionsController(input: {
     false,
     Schema.Boolean,
   );
-  const groups = groupActiveThreadKeys(state, activeKeys);
+  const groups = groupActiveThreadKeys(state, activeKeys, input.groupByThread);
   const visibleActiveItems = buildActiveSectionItems(groups, routeThreadKey, "visible");
 
   const resolveChange = (
@@ -113,32 +110,33 @@ export function useSidebarSectionsController(input: {
     hasCustomDropTarget: typeof dropTargetSectionId === "string",
     isCustomDrop: (fullItems: readonly SidebarListItem[], activeKey: string, overId: string) =>
       typeof resolveDropSectionId(fullItems, activeKey, overId) === "string",
-    activeItems: (mode: "visible" | "full"): readonly SidebarListItem[] =>
-      mode === "visible"
-        ? visibleActiveItems
-        : buildActiveSectionItems(groups, routeThreadKey, "full"),
-    // Drops are planned against upstream's order (see planTarget), so a
-    // reorder writes only the moved chat's key.
-    activeOrder: activeKeys,
-    planTarget: (
-      fullItems: readonly SidebarListItem[],
+    displayOrder: groups.flatMap((group) => group.threadKeys),
+    isFiled: (key: string) => sectionIdForThread(state, key) !== null,
+    groupDrop: (
+      items: readonly SidebarListItem[],
+      key: string,
+      over: string,
+      members: readonly string[],
       target: SidebarDropTarget,
-      activeKey: string,
-      overId: string,
-    ): SidebarDropTarget => {
-      if (!hasCustomSections || target.section !== "active") return target;
-      const dropped = resolveDropSectionId(fullItems, activeKey, overId);
-      return {
-        ...target,
-        activeOrder: upstreamActiveOrder({
-          state,
-          upstreamKeys: activeKeys,
-          groupedOrder: target.activeOrder,
-          movedKey: activeKey,
-          movedSectionId: dropped === undefined ? sectionIdForThread(state, activeKey) : dropped,
-        }),
-      };
+    ) => {
+      const destination = resolveDropSectionId(items, key, over);
+      if (
+        destination === undefined ||
+        members.length === 0 ||
+        !members.every(sections.canChangeThread)
+      )
+        return null;
+      const origin = groups.find((group) => group.threadKeys.includes(members[0]!))?.sectionId;
+      if (origin === destination && (destination === null || target.stays)) return null;
+      return () => sections.placeGroup(members, destination, target.activeOrder);
     },
+    activeItems: (mode: "visible" | "full", rows: readonly SidebarListItem[]) =>
+      withNativeRows(
+        mode === "visible"
+          ? visibleActiveItems
+          : buildActiveSectionItems(groups, routeThreadKey, "full"),
+        rows,
+      ),
     orderThreadKeys: (orderedKeys: readonly string[]) =>
       hasCustomSections
         ? orderSidebarThreadKeys(
@@ -159,15 +157,10 @@ export function useSidebarSectionsController(input: {
       ),
     // Applies the section half of a drop; the upstream plan still handles
     // pin, settle, wake and ordering.
-    applyDrop: (
-      fullItems: readonly SidebarListItem[],
-      activeKey: string,
-      overId: string,
-      loadedThreadKeys: readonly string[],
-    ) => {
+    applyDrop: (fullItems: readonly SidebarListItem[], activeKey: string, overId: string) => {
       setDropTargetSectionId(undefined);
       const change = resolveChange(fullItems, activeKey, overId);
-      if (change) sections.place(activeKey, change.sectionId, change.orderedKeys, loadedThreadKeys);
+      if (change) sections.place(activeKey, change.sectionId, change.orderedKeys);
     },
     // A collapsed Pinned shelf hides its rows except the open chat; the "full"
     // list keeps them all so drops still plan against every pinned chat.
