@@ -57,10 +57,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (o
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows saved host memberships, imports legacy notes and routes section/placement edits in client-only mode", async () => {
   using _bootstrap = { [Symbol.dispose]: bootstrap.dispose };
