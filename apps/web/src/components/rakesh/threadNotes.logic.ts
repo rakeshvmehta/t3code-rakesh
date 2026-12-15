@@ -2,7 +2,7 @@ import type { ContextMenuItem } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 // The old browser key remains a migration source for shared thread reminders.
 export const THREAD_NOTES_STORAGE_KEY = "t3code:rakesh:thread-notes:v1";
@@ -48,7 +48,7 @@ export function isThreadNoteMenuId(id: string): id is ThreadNoteMenuId {
 export function withThreadNoteMenuItems<T extends string>(
   items: ReadonlyArray<ContextMenuItem<T>>,
   hasNote: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): ReadonlyArray<ContextMenuItem<T | ThreadNoteMenuId>> {
   const noteItems: ContextMenuItem<ThreadNoteMenuId>[] = [
     {

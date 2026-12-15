@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { StickyNoteIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -58,6 +58,7 @@ export function ThreadNoteHoverLine({ threadKey }: { threadKey: string }) {
 // Everything the sidebar needs: the menu entries, their handler, the dialog to
 // render, and cleanup for deleted threads.
 export function useThreadNotesController() {
+  const messages = useMessages();
   const notes = useAtomValue(organizationViewAtom).notes;
   const actions = useOrganizationActions();
   const [editing, setEditing] = useState<{ threadKey: string; title: string } | null>(null);
@@ -75,7 +76,7 @@ export function useThreadNotesController() {
       source?: ContextMenuSource,
     ) =>
       contextMenu.show(
-        withThreadNoteMenuItems(items, notes[threadKey] !== undefined).map((item) =>
+        withThreadNoteMenuItems(items, notes[threadKey] !== undefined, messages).map((item) =>
           item.id === "rakesh-note:edit" || item.id === "rakesh-note:clear"
             ? { ...item, disabled: !actions.canChangeThread(threadKey) }
             : item,
