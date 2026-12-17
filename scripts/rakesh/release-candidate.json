@@ -1,0 +1,6 @@
+{
+  "channel": "nightly",
+  "version": "0.1.16-nightly.20261217.1",
+  "source_sha": "561893b4adf12a24cbf39757b20bbaa6ab45526c",
+  "validation_base_sha": "e2f49af163ac82ee0a146140a24faa42372c9f8a"
+}
