@@ -286,19 +286,20 @@ const make = Effect.gen(function* () {
     Effect.all([
       project.repositoryIdentity != null
         ? Effect.succeed(project.repositoryIdentity)
-        : repositoryIdentities.resolve(project.workspaceRoot),
+        : repositoryIdentities
+            .resolve(project.workspaceRoot)
+            .pipe(Effect.orElseSucceed(() => null)),
       Effect.forEach(
         project.trackedFolders ?? [],
         (folder) =>
-          repositoryIdentities
-            .resolve(folder.path)
-            .pipe(
-              Effect.map((repositoryIdentity) =>
-                repositoryIdentity === null
-                  ? []
-                  : [{ ...project, workspaceRoot: folder.path, repositoryIdentity }],
-              ),
+          repositoryIdentities.resolve(folder.path).pipe(
+            Effect.orElseSucceed(() => null),
+            Effect.map((repositoryIdentity) =>
+              repositoryIdentity === null
+                ? []
+                : [{ ...project, workspaceRoot: folder.path, repositoryIdentity }],
             ),
+          ),
         { concurrency: SCOPE_CONCURRENCY },
       ),
       resolveStandaloneBindings(binding),
