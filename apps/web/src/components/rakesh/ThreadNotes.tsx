@@ -74,6 +74,7 @@ export function useThreadNotesController() {
       items: ReadonlyArray<ContextMenuItem<T>>,
       position: { x: number; y: number },
       source?: ContextMenuSource,
+      options?: { minWidth: number },
     ) =>
       contextMenu.show(
         withThreadNoteMenuItems(items, notes[threadKey] !== undefined, messages).map((item) =>
@@ -83,6 +84,7 @@ export function useThreadNotesController() {
         ),
         position,
         source,
+        options,
       ),
     handleMenu: (id: ThreadNoteMenuId, threadKey: string, title: string) => {
       if (!actions.canChangeThread(threadKey)) return;
