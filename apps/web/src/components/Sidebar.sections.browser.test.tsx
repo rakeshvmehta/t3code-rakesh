@@ -35,11 +35,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("migrates saved sections, preserves folder mode, and syncs tool/UI changes", async () => {
   await page.viewport(1400, 900);
   // Control the press guard's clock without freezing browser focus/transition timers.
