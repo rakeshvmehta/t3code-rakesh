@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   SidebarSectionsMcpInput,
   SidebarSectionsMcpResult,
@@ -7,7 +7,8 @@ import {
   SidebarThreadSectionMcpInput,
   SidebarThreadSectionMcpResult,
 } from "@t3tools/contracts/sidebarOrganization";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as SidebarMcpService from "../../SidebarMcpService.ts";

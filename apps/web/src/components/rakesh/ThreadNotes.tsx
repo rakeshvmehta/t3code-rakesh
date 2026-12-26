@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts/ipc";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { StickyNoteIcon } from "lucide-react";
 import { useState } from "react";
