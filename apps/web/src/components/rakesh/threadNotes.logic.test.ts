@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -75,7 +76,7 @@ describe("withThreadNoteMenuItems", () => {
   ];
 
   it("offers Add note right after Rename when there is no note", () => {
-    expect(withThreadNoteMenuItems(items, false).map((item) => item.label)).toEqual([
+    expect(withThreadNoteMenuItems(items, false, mSource).map((item) => item.label)).toEqual([
       "Pin thread",
       "Rename thread",
       "Add note…",
@@ -84,7 +85,7 @@ describe("withThreadNoteMenuItems", () => {
   });
 
   it("offers Edit and Clear when a note exists", () => {
-    expect(withThreadNoteMenuItems(items, true).map((item) => item.label)).toEqual([
+    expect(withThreadNoteMenuItems(items, true, mSource).map((item) => item.label)).toEqual([
       "Pin thread",
       "Rename thread",
       "Edit note…",
@@ -94,9 +95,9 @@ describe("withThreadNoteMenuItems", () => {
   });
 
   it("appends the items when there is no Rename entry", () => {
-    expect(withThreadNoteMenuItems([{ id: "delete", label: "Delete" }], false).at(-1)?.id).toBe(
-      "rakesh-note:edit",
-    );
+    expect(
+      withThreadNoteMenuItems([{ id: "delete", label: "Delete" }], false, mSource).at(-1)?.id,
+    ).toBe("rakesh-note:edit");
   });
 });
 

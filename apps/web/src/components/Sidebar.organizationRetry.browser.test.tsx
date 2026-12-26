@@ -30,11 +30,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("retries an interrupted import without reloading or discarding the original browser note", async () => {
   await page.viewport(1400, 900);
   const thread = threadWithHistory("retry", 1);

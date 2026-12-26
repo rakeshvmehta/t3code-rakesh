@@ -1,9 +1,10 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   EMPTY_SIDEBAR_ORGANIZATION,
   type SidebarOrganizationState,
 } from "@t3tools/contracts/sidebarOrganization";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 import { createLocalEnvironmentIdAtom } from "../primaryEnvironment";
 import { buildLegacyImport, composeOrganizationView } from "./logic";

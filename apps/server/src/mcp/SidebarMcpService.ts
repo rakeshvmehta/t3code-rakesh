@@ -1,6 +1,7 @@
 import { placementForCollection } from "@t3tools/shared/sidebarOrganization";
 import { uniqueOrderKeyBetween } from "@t3tools/shared/orderKey";
-import { EnvironmentId, OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   isSidebarOrganizationError,
   type SidebarOrganizationError,
