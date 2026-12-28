@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { descriptorOf } from "./PeerLinks.testkit.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 import * as PeerLinks from "./PeerLinks.ts";
@@ -28,6 +30,10 @@ it.effect.each([false, true])(
         Layer.provide(
           Layer.mergeAll(
             NodeCrypto.layer,
+            Layer.succeed(ServerEnvironment.ServerEnvironment, {
+              getEnvironmentId: Effect.succeed(scope.environmentId),
+              getDescriptor: Effect.succeed(descriptorOf(scope.environmentId, "PC")),
+            }),
             Layer.mock(PeerLinks.PeerLinks)({
               disabled: undefined,
               get: () => Effect.succeedNone,
