@@ -1,0 +1,111 @@
+name: T3-R manual Apple Silicon nightly
+"on":
+  push:
+    branches:
+      - ops/t3r-build/nightly/mac-only-20261228-r2
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t3r-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      channel: ${{ steps.manifest.outputs.channel }}
+      version: ${{ steps.manifest.outputs.version }}
+      source_sha: ${{ steps.manifest.outputs.source_sha }}
+      validation_base_sha: ${{ steps.manifest.outputs.validation_base_sha }}
+    steps:
+      - &id001
+        name: Checkout candidate
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: 'set -euo pipefail
+
+          git init .
+
+          git remote add origin "https://github.com/rakeshvmehta/t3code-rakesh.git"
+
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+
+          git sparse-checkout set --no-cone ''/*'' ''!/.repos/''
+
+          git checkout --detach FETCH_HEAD'
+      - id: manifest
+        run: python3 scripts/rakesh/release-manifest.py
+  bundle:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - *id001
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Validate release boundaries
+        run: "python3 scripts/rakesh/test_release_manifest.py
+
+          python3 scripts/rakesh/test_development_signing.py"
+      - name: Install Chromium for fork browser tests
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+      - name: Validate fork changes
+        env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.validation_base_sha }}
+        run: |
+          python3 scripts/rakesh/release-manifest.py
+          vp run check:changed "$SOURCE_SHA"
+      - name: Align version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+      - name: Build shared desktop bundle
+        run: vp run build:desktop:bundle
+      # T3-R: the steps below mirror upstream build_bundle between "Build JS bundle" and "Upload JS bundle".
+      # Upload only the expected hidden file, without opting all build outputs into hidden uploads.
+      - name: Stage web asset manifest
+        shell: bash
+        run: |
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then
+            cp "$manifest" apps/server/dist/client/vite-manifest.release.json
+          fi
+      # T3-R: end of mirrored upstream steps.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: js-bundle
+          path: "apps/server/dist
+
+            apps/desktop/dist-electron"
+          if-no-files-found: error
+          retention-days: 7
+  mac_arm64:
+    needs:
+      - prepare
+      - bundle
+    uses: ./.github/workflows/t3r-platform.yml
+    secrets:
+      T3R_MAC_DEVELOPMENT_P12: ${{ secrets.T3R_MAC_DEVELOPMENT_P12 }}
+      T3R_MAC_DEVELOPMENT_PASSWORD: ${{ secrets.T3R_MAC_DEVELOPMENT_PASSWORD }}
+    with:
+      label: macOS arm64
+      runner: macos-26
+      platform: mac
+      target: dmg
+      arch: arm64
+      rust_target: aarch64-apple-darwin
+      resource_key: darwin-arm64
+      cli_archive: false
+      launch_check: true
+      verify_runner: ""
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ github.sha }}
+      release_channel: ${{ needs.prepare.outputs.channel }}
+      relay_client_tracing: false
+      clerk_publishable_key: ""
+      clerk_jwt_template: ""
+      clerk_cli_oauth_client_id: ""
+      relay_url: ""
