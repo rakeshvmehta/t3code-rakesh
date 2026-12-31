@@ -3123,7 +3123,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
-      extraResources: forkIcon ? [] : [{ from: path.join(catalog, "Assets.car"), to: "Assets.car" }],
+      extraResources: forkIcon
+        ? []
+        : [{ from: path.join(catalog, "Assets.car"), to: "Assets.car" }],
       category: "public.app-category.developer-tools",
       extendInfo: {
         ...(forkIcon
